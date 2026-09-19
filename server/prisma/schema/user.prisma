@@ -8,6 +8,7 @@ model User {
   educationLevel  EducationLevel? @map("education_level")
   grade           Grade?
   role            Role            @default(STUDENT)
+  isBlocked       Boolean         @default(false) @map("is_blocked")
   avatarInitials  String          @map("avatar_initials")
   avatarUrl       String?         @map("avatar_url")
   createdAt       DateTime        @default(now()) @map("created_at")

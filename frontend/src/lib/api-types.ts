@@ -1,4 +1,4 @@
-export type ApiRole = "STUDENT" | "TEACHER";
+export type ApiRole = "STUDENT" | "TEACHER" | "ADMIN";
 
 export interface ApiUser {
   id: string;
@@ -197,4 +197,94 @@ export interface ApiTeacherQuiz {
   lessonTitle: string;
   durationMinutes: number;
   questions: ApiTeacherQuizQuestion[];
+}
+
+/* ------------------ Admin API Types ------------------ */
+
+export type ApiAdminRole = "STUDENT" | "TEACHER" | "ADMIN";
+
+export interface ApiAdminUser {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  parentPhone: string | null;
+  educationLevel: string | null;
+  grade: string | null;
+  role: ApiAdminRole;
+  avatarInitials: string;
+  avatarUrl: string | null;
+  isBlocked: boolean;
+  createdAt: string;
+}
+
+export interface ApiAdminPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface ApiAdminUsersResponse {
+  users: ApiAdminUser[];
+  pagination: ApiAdminPagination;
+}
+
+export interface ApiAdminTeacher {
+  id: string;
+  slug: string;
+  title: string;
+  avatarUrl: string | null;
+  subjectId: string;
+  yearsExperience: number;
+  about: string;
+  credentials: string[];
+  createdAt: string;
+  user: {
+    id: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    isBlocked: boolean;
+  };
+  subject: {
+    id: string;
+    name: string;
+  };
+  _count: {
+    courses: number;
+  };
+}
+
+export interface ApiAdminTeachersResponse {
+  teachers: ApiAdminTeacher[];
+  pagination: ApiAdminPagination;
+}
+
+export interface ApiAdminSubject {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  imageUrl: string;
+  color: string;
+  createdAt: string;
+}
+
+export interface ApiAdminSubjectsResponse {
+  subjects: ApiAdminSubject[];
+}
+
+export interface ApiAdminPlatformReview {
+  id: string;
+  userId: string;
+  userName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface ApiAdminPlatformReviewsResponse {
+  reviews: ApiAdminPlatformReview[];
+  pagination: ApiAdminPagination;
 }

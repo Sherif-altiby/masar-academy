@@ -1,10 +1,17 @@
 /**
  * سكريبت تعبئة بيانات Prisma (TypeScript)
  * -------------------------------
- * يقوم بتعبئة: 5 مواد دراسية، 10 معلمين (User + TeacherProfile)، 15 طالبًا،
- * حوالي 20 دورة تدريبية، دروسًا لكل دورة، أسئلة/خيارات اختبارات لبعض
+ * يقوم بتعبئة: حساب مدير (Admin) واحد، 5 مواد دراسية، 10 معلمين (User + TeacherProfile)،
+ * 15 طالبًا، حوالي 20 دورة تدريبية، دروسًا لكل دورة، أسئلة/خيارات اختبارات لبعض
  * الدروس، تسجيلات (Enrollments)، محاولات اختبارات (QuizAttempts)،
  * تقييمات المعلمين، تقييمات المنصة، وعدد قليل من (RefreshTokens).
+ *
+ * تحذير: السكريبت يحذف كل البيانات الموجودة قبل التعبئة (بما فيها أي مدير أنشأته يدويًا).
+ * لا تشغّله على قاعدة بيانات الإنتاج.
+ *
+ * حساب المدير:
+ *   البريد:      admin@eduplatform.test   (يمكن تغييره عبر ADMIN_EMAIL في .env)
+ *   كلمة المرور: Admin123!                (يمكن تغييرها عبر ADMIN_PASSWORD في .env)
  *
  * طريقة الاستخدام (Prisma ORM 7 يتطلب driver adapter — هذا السكريبت يستخدم Postgres):
  *   npm install @prisma/client @prisma/adapter-pg bcryptjs dotenv
@@ -106,6 +113,10 @@ function initials(fullName: string): string {
 // ---------------------------------------------------------------------------
 // بيانات مرجعية ثابتة
 // ---------------------------------------------------------------------------
+
+// بيانات حساب المدير — يمكن تغييرها من ملف .env
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL ?? "admin@eduplatform.test").toLowerCase();
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "Admin123!";
 
 interface SubjectSeed {
   name: string;
@@ -349,6 +360,20 @@ async function main(): Promise<void> {
   await prisma.subject.deleteMany();
 
   const passwordHash = await bcrypt.hash("Password123!", 10);
+
+  // --- حساب المدير (Admin) ---------------------------------------------------
+  console.log("Creating admin account...");
+  await prisma.user.create({
+    data: {
+      fullName: "Masar Admin",
+      email: ADMIN_EMAIL,
+      passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 10),
+      phone: "01000000000",
+      role: "ADMIN",
+      avatarInitials: initials("Masar Admin"),
+      avatarUrl: avatarUrl(ADMIN_EMAIL),
+    },
+  });
 
   // --- المواد الدراسية ------------------------------------------------------------
   console.log("Creating subjects...");
@@ -719,12 +744,13 @@ async function main(): Promise<void> {
   }
 
   console.log("\nSeed complete:");
+  console.log(`  Admin:           ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   console.log(`  Subjects:        ${subjects.length}`);
   console.log(`  Teachers:        ${teacherProfiles.length}`);
   console.log(`  Students:        ${students.length}`);
   console.log(`  Courses:         ${courses.length}`);
   console.log(`  Enrollments:     ${enrollments.length}`);
-  console.log(`  Sample login (any seeded user): password = "Password123!"`);
+  console.log(`  Sample login (any other seeded user): password = "Password123!"`);
 }
 
 main()

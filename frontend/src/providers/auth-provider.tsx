@@ -15,6 +15,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isTeacher: boolean;
   isStudent: boolean;
+  isAdmin: boolean;
   login: (payload: LoginPayload) => Promise<ApiUser>;
   register: (payload: RegisterPayload) => Promise<ApiUser>;
   logout: () => Promise<void>;
@@ -92,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isAuthenticated: status === "authenticated",
     isTeacher: user?.role === "TEACHER",
     isStudent: user?.role === "STUDENT",
+    isAdmin: user?.role === "ADMIN",
     login: (payload) => loginMutation.mutateAsync(payload).then((r) => r.user),
     register: (payload) => registerMutation.mutateAsync(payload).then((r) => r.user),
     logout: () => logoutMutation.mutateAsync().then(() => undefined),

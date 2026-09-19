@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { GraduationCap, Menu, Star, User, LogOut, Settings, LayoutDashboard } from "lucide-react";
+import { GraduationCap, Menu, Star, User, LogOut, Settings, LayoutDashboard, Shield } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ const NAV_LINKS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, status, isTeacher, logout } = useAuth();
+  const { user, status, isTeacher, isAdmin, logout } = useAuth();
 
   async function handleLogout() {
     await logout();
@@ -121,6 +121,16 @@ export function SiteHeader() {
                     <DropdownMenuSeparator />
                   </>
                 )}
+                {isAdmin && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin">
+                        <Shield /> لوحة تحكم المسؤول
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem variant="destructive" onSelect={handleLogout}>
                   <LogOut /> تسجيل الخروج
                 </DropdownMenuItem>
@@ -158,11 +168,27 @@ export function SiteHeader() {
                     <Link href={link.href}>{link.label}</Link>
                   </Button>
                 ))}
-                <DropdownMenuSeparator className="my-2" />
+                <div className="my-2 border-t" />
                 {status === "authenticated" && user ? (
-                  <Button variant="outline" className="justify-start" onClick={handleLogout}>
-                    <LogOut /> تسجيل الخروج
-                  </Button>
+                  <>
+                    {isTeacher && (
+                      <Button asChild variant="outline" className="justify-start">
+                        <Link href="/teacher/dashboard">
+                          <LayoutDashboard /> لوحة تحكم المدرّس
+                        </Link>
+                      </Button>
+                    )}
+                    {isAdmin && (
+                      <Button asChild variant="outline" className="justify-start">
+                        <Link href="/admin">
+                          <Shield /> لوحة تحكم المسؤول
+                        </Link>
+                      </Button>
+                    )}
+                    <Button variant="outline" className="justify-start" onClick={handleLogout}>
+                      <LogOut /> تسجيل الخروج
+                    </Button>
+                  </>
                 ) : (
                   <>
                     <Button asChild variant="outline" className="justify-start">
