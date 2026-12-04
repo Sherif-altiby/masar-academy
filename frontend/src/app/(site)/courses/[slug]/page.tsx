@@ -136,6 +136,30 @@ export default function CoursePage() {
                 <BookOpen className="size-4" />
                 {course.lessonCount} درس
               </span>
+
+              <div className="h-4 w-px bg-border" />
+
+              <Badge variant="secondary">{course.level}</Badge>
+
+              <span className="font-semibold">
+                {course.isFree ? (
+                  "مجانية"
+                ) : (
+                  <>
+                    {course.finalPrice} جنيه
+                    {course.discountPercent > 0 && (
+                      <>
+                        <span className="ms-2 text-sm font-normal text-muted-foreground line-through">
+                          {course.price} جنيه
+                        </span>
+                        <Badge variant="accent" className="ms-2">
+                          خصم {course.discountPercent}%
+                        </Badge>
+                      </>
+                    )}
+                  </>
+                )}
+              </span>
             </div>
           </div>
         </div>
@@ -183,6 +207,35 @@ export default function CoursePage() {
           </div>
         </div>
       </Card>
+
+      {/* Course-level quizzes */}
+      {course.quizzes.length > 0 && (
+        <div className="mt-10 space-y-3">
+          <h2 className="font-display text-xl font-semibold">اختبارات الدورة</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {course.quizzes.map((quiz) => (
+              <Card key={quiz.id} className="flex-row items-center gap-3 p-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                  <HelpCircle className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{quiz.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {quiz.questionCount ?? 0} سؤال · {Math.round(quiz.durationSeconds / 60)} دقيقة
+                  </p>
+                </div>
+                {course.isEnrolled ? (
+                  <Button size="sm" asChild>
+                    <Link href={`/courses/${course.slug}/quizzes/${quiz.id}`}>ابدأ</Link>
+                  </Button>
+                ) : (
+                  <Badge variant="outline">للمشتركين</Badge>
+                )}
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Lessons */}
       <div className="mt-10">
@@ -246,12 +299,12 @@ export default function CoursePage() {
                         {lesson.title}
                       </p>
 
-                      {lesson.isFree && (
+                      {lesson.noteCount > 0 && (
                         <Badge
                           variant="secondary"
                           className="text-[10px] font-medium"
                         >
-                          مجاني
+                          {lesson.noteCount} ملاحظات
                         </Badge>
                       )}
 

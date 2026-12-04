@@ -10,6 +10,8 @@ import {
   LayoutDashboard,
   LogOut,
   Shield,
+  Layers,
+  ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,8 +22,10 @@ import { useAuth } from "@/providers/auth-provider";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard, exact: true },
+  { href: "/admin/courses", label: "حالة الدورات", icon: ClipboardList },
   { href: "/admin/users", label: "المستخدمون", icon: Users },
   { href: "/admin/teachers", label: "المدرّسون", icon: GraduationCap },
+  { href: "/admin/levels", label: "المراحل الدراسية", icon: Layers },
   { href: "/admin/subjects", label: "المواد الدراسية", icon: BookOpen },
   { href: "/admin/reviews", label: "تقييمات المنصة", icon: Star },
 ];

@@ -17,7 +17,7 @@ export default function LessonQuizPage() {
   const params = useParams<{ slug: string; lessonId: string }>();
   const { data: course } = useMyCourse(params.slug);
   const { data: quiz, isLoading } = useMyLessonQuiz(params.lessonId);
-  const uploadImage = useUploadImage();
+  const uploadImage = useUploadImage("quizzes");
   const upsertQuiz = useUpsertQuiz(params.lessonId, params.slug);
 
   const lesson = course?.lessons.find((l) => l.id === params.lessonId);
@@ -41,6 +41,14 @@ export default function LessonQuizPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           أضف الأسئلة، حدد الإجابة الصحيحة لكل سؤال، وضع مدة زمنية للاختبار.
         </p>
+        {quiz?.quizId && (
+          <Link
+            href={`/teacher/dashboard/quizzes/${quiz.quizId}`}
+            className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
+          >
+            ربط هذا الاختبار بدروس أو دورات أخرى ←
+          </Link>
+        )}
       </div>
 
       {isLoading ? (
@@ -50,7 +58,10 @@ export default function LessonQuizPage() {
       ) : (
         <QuizBuilderForm
           initialQuestions={quiz?.questions}
-          initialDurationMinutes={quiz?.durationMinutes ?? 3}
+          key={quiz?.quizId ?? "new"}
+          withDetails
+          initialTitle={quiz?.title ?? ""}
+          initialDurationMinutes={quiz?.durationMinutes ?? 10}
           uploadImage={(file) => uploadImage.mutateAsync(file)}
           onSubmit={async (payload) => {
             await upsertQuiz.mutateAsync(payload);

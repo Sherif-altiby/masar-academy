@@ -1,28 +1,31 @@
 model Lesson {
-  id                  String        @id @default(uuid())
+  id            String        @id @default(uuid())
 
-  courseId            String        @map("course_id")
-  course              Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId      String        @map("course_id")
+  course        Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  title               String
-  order               Int
-  duration            String
-  description         String
+  title         String
+  order         Int
+  duration      String        @default("—")
+  description   String        @default("")
 
-  videoId             String        @map("video_id")
-  thumbnailUrl        String        @map("thumbnail_url")
+  /// YouTube video id, or Cloudflare Stream video uid.
+  videoId       String?       @map("video_id")
+  videoProvider VideoProvider @default(YOUTUBE) @map("video_provider")
+  videoStatus   VideoStatus   @default(NONE) @map("video_status")
+  /// Lesson cover image (uploaded to Cloudflare R2).
+  thumbnailUrl  String?       @map("thumbnail_url")
 
-  hasPdf              Boolean       @default(false) @map("has_pdf")
-  pdfUrl              String?       @map("pdf_url")
-  pdfPages            Int?          @map("pdf_pages")
-  hasQuiz             Boolean       @default(false) @map("has_quiz")
-  quizDurationSeconds Int?          @map("quiz_duration_seconds")
+  hasPdf        Boolean       @default(false) @map("has_pdf")
+  pdfUrl        String?       @map("pdf_url")
+  pdfPages      Int?          @map("pdf_pages")
 
-  createdAt           DateTime      @default(now()) @map("created_at")
-  updatedAt           DateTime      @updatedAt @map("updated_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
 
-  quizAttempts        QuizAttempt[]
-  quizQuestions       QuizQuestion[]
+  quizAttempts  QuizAttempt[]
+  quizzes       Quiz[]        @relation("QuizLessons")
+  notes         LessonNote[]
 
   @@unique([courseId, order])
   @@map("lessons")

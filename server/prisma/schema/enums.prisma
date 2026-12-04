@@ -13,6 +13,16 @@ enum ContentType {
 enum CodeLanguage {
   PYTHON
   JAVASCRIPT
+  TYPESCRIPT
+  JAVA
+  C
+  CPP
+  CSHARP
+  PHP
+  HTML
+  CSS
+  SQL
+  OTHER
 }
 
 enum EducationLevel {
@@ -37,13 +47,16 @@ enum Grade {
   BAC_2_ARTS
 }
 
-enum Level {
-  PRIMARY_5
-  PRIMARY_6
-  PREP_1
-  PREP_2
-  PREP_3
-  SEC_1
-  SEC_2
-  SEC_3
+/// Where a lesson's video is hosted.
+enum VideoProvider {
+  YOUTUBE
+  CLOUDFLARE
+}
+
+/// Processing state of a lesson video (Cloudflare Stream encodes asynchronously).
+enum VideoStatus {
+  NONE
+  PENDING
+  READY
+  ERROR
 }

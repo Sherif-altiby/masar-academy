@@ -124,20 +124,28 @@ export const authService = {
   },
 
   async login(input: LoginInput) {
-    const user = await prisma.user.findUnique({
-      where: {
-        email: input.email,
-      },
-    });
+    const identifier = input.identifier;
+    const isEmail = identifier.includes("@");
+    const user = isEmail
+      ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() } })
+      : await prisma.user.findFirst({
+          where: { phone: identifier.replace(/\s+/g, "") },
+          // Staff accounts (teacher/admin) take priority if a phone is shared.
+          orderBy: [{ role: "desc" }, { createdAt: "asc" }],
+        });
 
     if (!user) {
-      throw ApiError.unauthorized("البريد الإلكتروني أو كلمة المرور غير صحيحة");
+      throw ApiError.unauthorized("بيانات الدخول أو كلمة المرور غير صحيحة");
     }
 
     const valid = await comparePassword(input.password, user.passwordHash);
 
     if (!valid) {
-      throw ApiError.unauthorized("البريد الإلكتروني أو كلمة المرور غير صحيحة");
+      throw ApiError.unauthorized("بيانات الدخول أو كلمة المرور غير صحيحة");
+    }
+
+    if (user.isBlocked) {
+      throw ApiError.forbidden("تم إيقاف هذا الحساب، تواصل مع إدارة المنصة");
     }
 
     const tokens = await issueTokenPair(user.id, user.role);

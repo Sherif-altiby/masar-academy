@@ -1,263 +1,160 @@
 "use client";
 
 import * as React from "react";
-import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Save } from "lucide-react";
+import { ArrowRight, Check, Copy, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { createTeacher, listSubjects } from "@/lib/admin-api";
-import { type ApiAdminSubject } from "@/lib/api-types";
+import { createTeacher } from "@/lib/admin-api";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
 
 export default function CreateTeacherPage() {
   const router = useRouter();
+  const [fullName, setFullName] = React.useState("");
+  const [phone, setPhone] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
-  const [subjects, setSubjects] = React.useState<ApiAdminSubject[]>([]);
-  const [formData, setFormData] = useState({
-    // Account info
-    fullName: "",
-    email: "",
-    password: "",
-    phone: "",
-    // Profile info
-    subjectId: "",
-    title: "",
-    avatarUrl: "",
-    yearsExperience: 0,
-    about: "",
-    credentials: "",
-    slug: "",
-  });
+  const [created, setCreated] = React.useState<{ name: string; login: string; password: string } | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
-  React.useEffect(() => {
-    async function loadSubjects() {
-      try {
-        const response = await listSubjects();
-        setSubjects(response.subjects);
-      } catch (error) {
-        console.error("Failed to load subjects:", error);
-        toast.error("فشل في تحميل المواد الدراسية");
-      }
-    }
-    loadSubjects();
-  }, []);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
     setLoading(true);
-
     try {
-      const credentialsArray = formData.credentials
-        .split(",")
-        .map((c) => c.trim())
-        .filter((c) => c.length > 0);
-
-      await createTeacher({
-        fullName: formData.fullName,
-        email: formData.email,
-        password: formData.password,
-        phone: formData.phone,
-        subjectId: formData.subjectId,
-        title: formData.title,
-        avatarUrl: formData.avatarUrl,
-        yearsExperience: formData.yearsExperience,
-        about: formData.about,
-        credentials: credentialsArray,
-        slug: formData.slug || undefined,
+      const result = await createTeacher({
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        password: password.trim() || undefined,
       });
-
-      toast.success("تم إنشاء المدرّس بنجاح");
-      router.push("/admin/teachers");
+      setCreated({ name: fullName.trim(), ...result.credentials });
+      toast.success("تم إنشاء حساب المدرس");
     } catch (error) {
-      console.error("Failed to create teacher:", error);
-      toast.error("فشل في إنشاء المدرّس");
+      toast.error(getApiErrorMessage(error, "تعذّر إنشاء المدرس"));
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  async function copyCredentials() {
+    if (!created) return;
+    await navigator.clipboard.writeText(
+      `منصة مسار — بيانات دخول المدرس\nالاسم: ${created.name}\nرقم الهاتف: ${created.login}\nكلمة المرور: ${created.password}`
+    );
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold font-display">إضافة مدرّس جديد</h1>
-          <p className="text-muted-foreground mt-1">
-            إنشاء حساب مدرّس وربطه بمادة دراسية
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => router.back()}>
-          <ArrowRight className="ml-2 size-4" />
-          رجوع
-        </Button>
+    <div className="mx-auto max-w-xl space-y-6">
+      <Link
+        href="/admin/teachers"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ArrowRight className="size-4" /> المدرسون
+      </Link>
+
+      <div>
+        <h1 className="text-3xl font-bold">إضافة مدرس جديد</h1>
+        <p className="mt-1 text-muted-foreground">
+          يكفي الاسم ورقم الهاتف. يدخل المدرس برقم هاتفه ويكمل بقية بياناته (النبذة، المؤهلات،
+          روابط التواصل، المواد) من لوحة التحكم الخاصة به.
+        </p>
       </div>
 
-      {/* Form */}
-      <Card>
-        <CardHeader>
-          <CardTitle>بيانات المدرّس</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Account Information */}
-            <div className="space-y-4">
-              <h3 className="font-semibold">معلومات الحساب</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="fullName">الاسم الكامل *</Label>
-                  <Input
-                    id="fullName"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">البريد الإلكتروني *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">كلمة المرور *</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    required
-                    minLength={8}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">رقم الهاتف *</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
+      {created ? (
+        <Card className="border-primary/40">
+          <CardHeader>
+            <CardTitle className="text-base">تم إنشاء الحساب ✅</CardTitle>
+            <CardDescription>
+              أرسل بيانات الدخول للمدرس. لن تظهر كلمة المرور مرة أخرى (يمكنك إعادة تعيينها لاحقًا).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2 rounded-lg bg-muted p-4 text-sm">
+              <p>
+                الاسم: <span className="font-semibold">{created.name}</span>
+              </p>
+              <p>
+                رقم الهاتف: <span className="font-mono font-semibold" dir="ltr">{created.login}</span>
+              </p>
+              <p>
+                كلمة المرور: <span className="font-mono font-semibold" dir="ltr">{created.password}</span>
+              </p>
             </div>
-
-            {/* Profile Information */}
-            <div className="space-y-4">
-              <h3 className="font-semibold">معلومات الملف الشخصي</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="subjectId">المادة الدراسية *</Label>
-                  <Select
-                    value={formData.subjectId}
-                    onValueChange={(value) => setFormData({ ...formData, subjectId: value })}
-                    required
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="اختر المادة" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {subjects.map((subject) => (
-                        <SelectItem key={subject.id} value={subject.id}>
-                          {subject.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="title">اللقب الأكاديمي *</Label>
-                  <Input
-                    id="title"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="مثال: د.، أ.د."
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="avatarUrl">رابط الصورة الشخصية *</Label>
-                  <Input
-                    id="avatarUrl"
-                    value={formData.avatarUrl}
-                    onChange={(e) => setFormData({ ...formData, avatarUrl: e.target.value })}
-                    placeholder="https://example.com/avatar.jpg"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="yearsExperience">سنوات الخبرة</Label>
-                  <Input
-                    id="yearsExperience"
-                    type="number"
-                    value={formData.yearsExperience}
-                    onChange={(e) => setFormData({ ...formData, yearsExperience: parseInt(e.target.value) || 0 })}
-                    min={0}
-                  />
-                </div>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={copyCredentials}>
+                {copied ? <Check /> : <Copy />} نسخ البيانات
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setCreated(null);
+                  setFullName("");
+                  setPhone("");
+                  setPassword("");
+                }}
+              >
+                إضافة مدرس آخر
+              </Button>
+              <Button variant="ghost" onClick={() => router.push("/admin/teachers")}>
+                العودة للقائمة
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">بيانات المدرس</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="about">نبذة عن المدرّس *</Label>
-                <Textarea
-                  id="about"
-                  value={formData.about}
-                  onChange={(e) => setFormData({ ...formData, about: e.target.value })}
-                  rows={4}
+                <Label htmlFor="fullName">الاسم *</Label>
+                <Input
+                  id="fullName"
                   required
+                  minLength={2}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="أ. أحمد محمد"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="credentials">المؤهلات (مفصولة بفواصل)</Label>
+                <Label htmlFor="phone">رقم الهاتف *</Label>
                 <Input
-                  id="credentials"
-                  value={formData.credentials}
-                  onChange={(e) => setFormData({ ...formData, credentials: e.target.value })}
-                  placeholder="مثال: بكالوريوس، ماجستير، دكتوراه"
+                  id="phone"
+                  required
+                  dir="ltr"
+                  inputMode="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="01xxxxxxxxx"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="slug">الرابط المختصر (اختياري)</Label>
+                <Label htmlFor="password">كلمة المرور (اختياري)</Label>
                 <Input
-                  id="slug"
-                  value={formData.slug}
-                  onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                  placeholder="teacher-name"
-                  pattern="^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$"
+                  id="password"
+                  dir="ltr"
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="اتركها فارغة لإنشاء كلمة مرور تلقائيًا"
                 />
-                <p className="text-xs text-muted-foreground">
-                  سيتم إنشاء رابط تلقائي إذا لم يتم تحديده
-                </p>
               </div>
-            </div>
-
-            {/* Submit Button */}
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => router.back()}>
-                إلغاء
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? <Loader2 className="animate-spin" /> : <Save />} إنشاء المدرس
               </Button>
-              <Button type="submit" disabled={loading}>
-                <Save className="ml-2 size-4" />
-                {loading ? "جاري الحفظ..." : "حفظ"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </form>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

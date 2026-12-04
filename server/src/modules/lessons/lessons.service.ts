@@ -1,17 +1,63 @@
 import { prisma } from "../../db";
 import { ApiError } from "../../utils/apiError";
+import { quizzesService } from "../quizzes/quizzes.service";
+import { mapLessonVideo, mapNote } from "./lesson.mapper";
 import { SubmitQuizAttemptInput } from "./lessons.validation";
 
+/** Teachers/admins can preview any lesson; students must be enrolled. */
+async function assertCanViewLesson(
+  user: { id: string; role: string } | undefined,
+  lesson: { courseId: string; course: { teacher: { userId: string } } }
+) {
+  if (!user) throw ApiError.unauthorized("يجب تسجيل الدخول لفتح الدروس");
+  if (user.role === "ADMIN") return null;
+  if (user.role === "TEACHER") {
+    if (lesson.course.teacher.userId !== user.id) {
+      throw ApiError.forbidden("لا يمكنك معاينة درس لا يخصك");
+    }
+    return null;
+  }
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { userId_courseId: { userId: user.id, courseId: lesson.courseId } },
+    select: { completedLessonIds: true },
+  });
+  if (!enrollment) throw ApiError.forbidden("يجب الاشتراك في الدورة لفتح الدروس");
+  return enrollment;
+}
+
+async function resolveLessonQuiz(lessonId: string, quizId?: string) {
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    select: {
+      id: true,
+      title: true,
+      quizzes: { select: { id: true }, orderBy: { createdAt: "asc" } },
+    },
+  });
+  if (!lesson) throw ApiError.notFound("الدرس غير موجود");
+  const target = quizId
+    ? lesson.quizzes.find((q) => q.id === quizId)
+    : lesson.quizzes[0];
+  if (!target) throw ApiError.notFound("لا يوجد اختبار لهذا الدرس");
+  return { lesson, quizId: target.id };
+}
+
 export const lessonsService = {
-  async getById(lessonId: string, userId: string) {
+  async getById(lessonId: string, user?: { id: string; role: string }) {
     const lesson = await prisma.lesson.findUnique({
       where: { id: lessonId },
       include: {
+        notes: { orderBy: { createdAt: "asc" } },
+        quizzes: {
+          select: { id: true, title: true, durationSeconds: true, _count: { select: { questions: true } } },
+          orderBy: { createdAt: "asc" },
+        },
         course: {
           select: {
             id: true,
             slug: true,
             title: true,
+            teacher: { select: { userId: true } },
             lessons: { select: { id: true, order: true, title: true }, orderBy: { order: "asc" } },
           },
         },
@@ -19,16 +65,35 @@ export const lessonsService = {
     });
     if (!lesson) throw ApiError.notFound("الدرس غير موجود");
 
-    const enrollment = await prisma.enrollment.findUnique({
-      where: { userId_courseId: { userId, courseId: lesson.courseId } },
-      select: { completedLessonIds: true },
-    });
-    if (!enrollment) {
-      throw ApiError.forbidden("يجب الاشتراك في الدورة لفتح الدروس");
-    }
+    const enrollment = await assertCanViewLesson(user, lesson);
 
     return {
-      ...lesson,
+      id: lesson.id,
+      courseId: lesson.courseId,
+      title: lesson.title,
+      order: lesson.order,
+      duration: lesson.duration,
+      description: lesson.description,
+      imageUrl: lesson.thumbnailUrl,
+      ...mapLessonVideo(lesson),
+      hasPdf: lesson.hasPdf,
+      pdfUrl: lesson.pdfUrl,
+      pdfPages: lesson.pdfPages,
+      notes: lesson.notes.map(mapNote),
+      hasQuiz: lesson.quizzes.length > 0,
+      quizDurationSeconds: lesson.quizzes[0]?.durationSeconds ?? null,
+      quizzes: lesson.quizzes.map((q) => ({
+        id: q.id,
+        title: q.title,
+        durationSeconds: q.durationSeconds,
+        questionCount: q._count.questions,
+      })),
+      course: {
+        id: lesson.course.id,
+        slug: lesson.course.slug,
+        title: lesson.course.title,
+        lessons: lesson.course.lessons,
+      },
       isCompleted: enrollment?.completedLessonIds.includes(lesson.id) ?? false,
     };
   },
@@ -52,7 +117,7 @@ export const lessonsService = {
       : [...enrollment.completedLessonIds, lesson.id];
     const lessonCount = await prisma.lesson.count({ where: { courseId: lesson.courseId } });
     const progress = lessonCount
-      ? Math.round((completedLessonIds.length / lessonCount) * 100)
+      ? Math.min(100, Math.round((completedLessonIds.length / lessonCount) * 100))
       : 0;
 
     const updatedEnrollment = await prisma.enrollment.update({
@@ -74,89 +139,22 @@ export const lessonsService = {
     };
   },
 
-  /** Quiz questions for a student to answer — correctIndex is withheld until grading. */
-  async getQuizForTaking(lessonId: string, userId: string) {
-    const lesson = await prisma.lesson.findUnique({
-      where: { id: lessonId },
-      include: {
-        quizQuestions: {
-          orderBy: { order: "asc" },
-          include: { options: { orderBy: { order: "asc" } } },
-        },
-      },
+  /** A lesson's quiz for taking (the first one, or a specific `quizId`). */
+  async getQuizForTaking(lessonId: string, userId: string, quizId?: string) {
+    const resolved = await resolveLessonQuiz(lessonId, quizId);
+    return quizzesService.getForTaking(resolved.quizId, userId, {
+      id: resolved.lesson.id,
+      title: resolved.lesson.title,
     });
-
-    if (!lesson || !lesson.hasQuiz) {
-      throw ApiError.notFound("لا يوجد اختبار لهذا الدرس");
-    }
-
-    const enrollment = await prisma.enrollment.findUnique({
-      where: { userId_courseId: { userId, courseId: lesson.courseId } },
-      select: { id: true },
-    });
-    if (!enrollment) {
-      throw ApiError.forbidden("يجب الاشتراك في الدورة لفتح الاختبار");
-    }
-
-    return {
-      lessonId: lesson.id,
-      lessonTitle: lesson.title,
-      durationSeconds: lesson.quizDurationSeconds ?? lesson.quizQuestions.length * 60,
-      questions: lesson.quizQuestions.map((q) => ({
-        id: q.id,
-        question: q.question,
-        imageUrl: q.imageUrl,
-        contentType: q.contentType,
-        codeLanguage: q.codeLanguage,
-        options: q.options.map((o) => ({ id: o.id, text: o.text, imageUrl: o.imageUrl })),
-      })),
-    };
   },
 
-  /** Grades a submitted attempt server-side and persists it. */
-  async submitQuizAttempt(userId: string, lessonId: string, input: SubmitQuizAttemptInput) {
-    const questions = await prisma.quizQuestion.findMany({
-      where: { lessonId },
-      include: { options: { orderBy: { order: "asc" } } },
-      orderBy: { order: "asc" },
-    });
-
-    if (questions.length === 0) {
-      throw ApiError.notFound("لا يوجد اختبار لهذا الدرس");
-    }
-
-    const answerMap = new Map(input.answers.map((a) => [a.questionId, a.optionIndex]));
-
-    let correctCount = 0;
-    const results = questions.map((question) => {
-      const optionIds = question.options.map((o) => o.id);
-      const userOptionIndex = answerMap.get(question.id);
-      const isCorrect = userOptionIndex === question.correctIndex;
-      if (isCorrect) correctCount += 1;
-
-      return {
-        questionId: question.id,
-        correctOptionId: optionIds[question.correctIndex],
-        selectedOptionId:
-          userOptionIndex !== undefined ? optionIds[userOptionIndex] ?? null : null,
-        isCorrect,
-      };
-    });
-
-    const score = Math.round((correctCount / questions.length) * 100);
-
-    await prisma.quizAttempt.create({
-      data: {
-        userId,
-        lessonId,
-        score,
-        correctCount,
-        totalQuestions: questions.length,
-        answers: input.answers,
-        timedOut: input.timedOut,
-      },
-    });
-
-    return { score, correctCount, totalQuestions: questions.length, results };
+  async submitQuizAttempt(
+    userId: string,
+    lessonId: string,
+    input: SubmitQuizAttemptInput,
+    quizId?: string
+  ) {
+    const resolved = await resolveLessonQuiz(lessonId, quizId);
+    return quizzesService.submitAttempt(userId, resolved.quizId, input, resolved.lesson.id);
   },
 };

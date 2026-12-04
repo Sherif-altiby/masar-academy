@@ -13,6 +13,7 @@ import {
   Unlock,
   Trash2,
   BookOpen,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,7 +35,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { listTeachers, blockTeacher, unblockTeacher, deleteTeacher, type ListTeachersParams } from "@/lib/admin-api";
+import { listTeachers, blockTeacher, unblockTeacher, deleteTeacher, resetTeacherPassword, type ListTeachersParams } from "@/lib/admin-api";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
 import { type ApiAdminTeacher } from "@/lib/api-types";
 
 export default function AdminTeachersPage() {
@@ -226,14 +228,14 @@ export default function AdminTeachersPage() {
                           )}
                           <div>
                             <p className="font-medium">{teacher.user.fullName}</p>
-                            <p className="text-sm text-muted-foreground">{teacher.user.email}</p>
+                            <p className="text-sm text-muted-foreground" dir="ltr">{teacher.user.phone}</p>
                           </div>
                         </div>
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
                           <BookOpen className="size-4 text-primary" />
-                          <span className="text-sm">{teacher.subject.name}</span>
+                          <span className="text-sm">{teacher.ownedSubjects?.length ? teacher.ownedSubjects.map((s) => s.name).join("، ") : teacher.subject?.name ?? "—"}</span>
                         </div>
                       </td>
                       <td className="p-3 text-sm">{teacher._count.courses}</td>
@@ -272,6 +274,25 @@ export default function AdminTeachersPage() {
                               حظر
                             </Button>
                           )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="إعادة تعيين كلمة المرور"
+                            onClick={async () => {
+                              if (!window.confirm(`إنشاء كلمة مرور جديدة للمدرس ${teacher.user.fullName}؟`)) return;
+                              try {
+                                const { credentials } = await resetTeacherPassword(teacher.id);
+                                window.prompt(
+                                  `بيانات الدخول الجديدة (رقم الهاتف: ${credentials.login}) — انسخ كلمة المرور:`,
+                                  credentials.password
+                                );
+                              } catch (error) {
+                                toast.error(getApiErrorMessage(error, "تعذّر إعادة تعيين كلمة المرور"));
+                              }
+                            }}
+                          >
+                            <KeyRound className="size-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"

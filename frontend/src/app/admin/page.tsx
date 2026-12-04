@@ -1,217 +1,201 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
-  Users,
-  GraduationCap,
-  BookOpen,
-  Star,
-  TrendingUp,
+  AlertTriangle,
   ArrowLeft,
+  BookOpen,
+  ClipboardCheck,
+  GraduationCap,
+  HelpCircle,
+  Layers,
+  Loader2,
+  PlayCircle,
+  Star,
+  StickyNote,
+  TrendingUp,
+  Users,
 } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { listUsers, listTeachers, listSubjects } from "@/lib/admin-api";
+import { getOverview } from "@/lib/admin-api";
+import { cn } from "@/lib/utils";
+
+function Stat({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  href,
+  tone = "primary",
+}: {
+  label: string;
+  value: number | string;
+  hint?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href?: string;
+  tone?: "primary" | "warning" | "danger";
+}) {
+  const content = (
+    <Card className="h-full gap-2 p-5 transition-colors hover:border-primary/40">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <span
+          className={cn(
+            "flex size-9 items-center justify-center rounded-lg",
+            tone === "primary" && "bg-primary/10 text-primary",
+            tone === "warning" && "bg-amber-500/10 text-amber-600",
+            tone === "danger" && "bg-destructive/10 text-destructive"
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+      </div>
+      <p className="text-2xl font-bold">{typeof value === "number" ? value.toLocaleString("ar-EG") : value}</p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </Card>
+  );
+  return href ? <Link href={href}>{content}</Link> : content;
+}
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = React.useState({
-    totalUsers: 0,
-    totalTeachers: 0,
-    totalSubjects: 0,
-    loading: true,
-  });
+  const { data, isLoading, isError } = useQuery({ queryKey: ["admin-overview"], queryFn: getOverview });
 
-  React.useEffect(() => {
-    async function loadStats() {
-      try {
-        const [usersRes, teachersRes, subjectsRes] = await Promise.all([
-          listUsers({ limit: 1 }),
-          listTeachers({ limit: 1 }),
-          listSubjects(),
-        ]);
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (isError || !data) {
+    return <p className="py-24 text-center font-medium">تعذّر تحميل الإحصائيات</p>;
+  }
 
-        setStats({
-          totalUsers: usersRes.pagination.total,
-          totalTeachers: teachersRes.pagination.total,
-          totalSubjects: subjectsRes.subjects.length,
-          loading: false,
-        });
-      } catch (error) {
-        console.error("Failed to load stats:", error);
-        setStats((prev) => ({ ...prev, loading: false }));
-      }
-    }
-
-    loadStats();
-  }, []);
-
-  const statCards = [
-    {
-      title: "إجمالي المستخدمين",
-      value: stats.totalUsers,
-      icon: Users,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50 dark:bg-blue-950",
-      href: "/admin/users",
-    },
-    {
-      title: "إجمالي المدرّسين",
-      value: stats.totalTeachers,
-      icon: GraduationCap,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50 dark:bg-purple-950",
-      href: "/admin/teachers",
-    },
-    {
-      title: "المواد الدراسية",
-      value: stats.totalSubjects,
-      icon: BookOpen,
-      color: "text-green-600",
-      bgColor: "bg-green-50 dark:bg-green-950",
-      href: "/admin/subjects",
-    },
-    {
-      title: "تقييمات المنصة",
-      value: "-",
-      icon: Star,
-      color: "text-yellow-600",
-      bgColor: "bg-yellow-50 dark:bg-yellow-950",
-      href: "/admin/reviews",
-    },
-  ];
-
-  const quickActions = [
-    {
-      title: "إضافة مدرّس جديد",
-      description: "إنشاء حساب مدرّس وربطه بمادة دراسية",
-      icon: GraduationCap,
-      href: "/admin/teachers?action=create",
-    },
-    {
-      title: "إضافة مادة دراسية",
-      description: "إضافة مادة جديدة مع الأيقونة واللون",
-      icon: BookOpen,
-      href: "/admin/subjects?action=create",
-    },
-    {
-      title: "إدارة المستخدمين",
-      description: "عرض وإدارة جميع المستخدمين المسجلين",
-      icon: Users,
-      href: "/admin/users",
-    },
-    {
-      title: "مراجعة التقييمات",
-      description: "عرض تقييمات المستخدمين للمنصة",
-      icon: Star,
-      href: "/admin/reviews",
-    },
-  ];
+  const { users, content, learning, platformRating, topTeachers } = data;
+  const videoIssues = content.videosPending + content.videosFailed + content.lessonsWithoutVideo;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold font-display">لوحة تحكم المسؤول</h1>
-          <p className="text-muted-foreground mt-1">
-            إدارة المنصة والمستخدمين والمدرّسين
-          </p>
+          <h1 className="text-3xl font-bold">نظرة عامة على المنصة</h1>
+          <p className="mt-1 text-muted-foreground">حالة المستخدمين والمحتوى والتعلم على المنصة.</p>
         </div>
-        <Button variant="outline" asChild>
-          <Link href="/">
-            <ArrowLeft className="ml-2 size-4" />
-            العودة إلى المنصة
+        <Button asChild>
+          <Link href="/admin/courses">
+            حالة كل الدورات <ArrowLeft />
           </Link>
         </Button>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((card) => (
-          <Link key={card.title} href={card.href}>
-            <Card className="transition-all hover:shadow-md">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">
-                  {card.title}
-                </CardTitle>
-                <div className={`p-2 rounded-lg ${card.bgColor}`}>
-                  <card.icon className={`size-4 ${card.color}`} />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {stats.loading ? "..." : card.value}
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </div>
-
-      {/* Quick Actions */}
-      <div>
-        <h2 className="text-lg font-semibold mb-4">إجراءات سريعة</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {quickActions.map((action) => (
-            <Link key={action.title} href={action.href}>
-              <Card className="transition-all hover:shadow-md">
-                <CardHeader>
-                  <div className="flex items-start gap-3">
-                    <div className="p-2 rounded-lg bg-primary/10">
-                      <action.icon className="size-5 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <CardTitle className="text-base mb-1">
-                        {action.title}
-                      </CardTitle>
-                      <p className="text-sm text-muted-foreground">
-                        {action.description}
-                      </p>
-                    </div>
-                  </div>
-                </CardHeader>
-              </Card>
-            </Link>
-          ))}
+      <section className="space-y-3">
+        <h2 className="font-semibold">المستخدمون</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="الطلاب" value={users.students} hint={`+${users.newStudents30d} خلال 30 يومًا`} icon={Users} href="/admin/users" />
+          <Stat label="المدرسون" value={users.teachers} icon={GraduationCap} href="/admin/teachers" />
+          <Stat label="المشرفون" value={users.admins} icon={Users} />
+          <Stat label="حسابات محظورة" value={users.blocked} icon={AlertTriangle} tone={users.blocked ? "danger" : "primary"} />
         </div>
-      </div>
+      </section>
 
-      {/* Recent Activity */}
+      <section className="space-y-3">
+        <h2 className="font-semibold">المحتوى</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="المراحل الدراسية" value={content.levels} icon={Layers} href="/admin/levels" />
+          <Stat label="المواد" value={content.subjects} icon={BookOpen} href="/admin/subjects" />
+          <Stat
+            label="الدورات"
+            value={content.courses}
+            hint={`${content.freeCourses} مجانية · ${content.paidCourses} مدفوعة`}
+            icon={BookOpen}
+            href="/admin/courses"
+          />
+          <Stat
+            label="الدروس"
+            value={content.lessons}
+            hint={`${content.lessonsWithVideo} بفيديو جاهز`}
+            icon={PlayCircle}
+          />
+          <Stat label="الاختبارات" value={content.quizzes} icon={HelpCircle} />
+          <Stat label="ملاحظات الدروس" value={content.notes} icon={StickyNote} />
+          <Stat
+            label="فيديوهات تحت المعالجة"
+            value={content.videosPending}
+            icon={Loader2}
+            tone={content.videosPending ? "warning" : "primary"}
+          />
+          <Stat
+            label="دروس بدون فيديو / فشل"
+            value={content.lessonsWithoutVideo + content.videosFailed}
+            hint={videoIssues ? "راجع صفحة حالة الدورات" : "كل الدروس لها فيديو"}
+            icon={AlertTriangle}
+            tone={content.lessonsWithoutVideo + content.videosFailed ? "danger" : "primary"}
+            href="/admin/courses?status=IN_PROGRESS"
+          />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">التعلم</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat
+            label="الاشتراكات"
+            value={learning.enrollments}
+            hint={`+${learning.newEnrollments30d} خلال 30 يومًا`}
+            icon={TrendingUp}
+          />
+          <Stat label="محاولات الاختبارات" value={learning.quizAttempts} icon={ClipboardCheck} />
+          <Stat label="متوسط درجات الاختبارات" value={`${learning.averageQuizScore}%`} icon={ClipboardCheck} />
+          <Stat
+            label="تقييم المنصة"
+            value={platformRating.average ? platformRating.average.toFixed(1) : "—"}
+            hint={`${platformRating.count} تقييم`}
+            icon={Star}
+            href="/admin/reviews"
+          />
+        </div>
+      </section>
+
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="size-5" />
-            نظرة عامة
-          </CardTitle>
+          <CardTitle className="text-base">أكثر المدرسين نشاطًا</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
-              <div>
-                <p className="font-medium">إحصائيات المنصة</p>
-                <p className="text-sm text-muted-foreground">
-                  عرض الإحصائيات الحالية للمنصة
-                </p>
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/admin/users">عرض التفاصيل</Link>
-              </Button>
-            </div>
-            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
-              <div>
-                <p className="font-medium">الحالة العامة</p>
-                <p className="text-sm text-muted-foreground">
-                  المنصة تعمل بشكل طبيعي
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="size-2 rounded-full bg-green-500" />
-                <span className="text-sm text-green-600 font-medium">نشط</span>
-              </div>
-            </div>
-          </div>
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-muted-foreground">
+              <tr>
+                <th className="p-3 text-start font-medium">المدرس</th>
+                <th className="p-3 text-center font-medium">الطلاب</th>
+                <th className="p-3 text-center font-medium">الدورات</th>
+                <th className="p-3 text-center font-medium">الاختبارات</th>
+                <th className="p-3 text-center font-medium">التقييم</th>
+              </tr>
+            </thead>
+            <tbody>
+              {topTeachers.map((t) => (
+                <tr key={t.id} className="border-t">
+                  <td className="p-3">
+                    <Link href={`/admin/courses?teacherId=${t.id}`} className="font-medium hover:text-primary">
+                      {t.name}
+                    </Link>
+                    {t.isBlocked && (
+                      <Badge variant="destructive" className="ms-2">
+                        محظور
+                      </Badge>
+                    )}
+                  </td>
+                  <td className="p-3 text-center">{t.students}</td>
+                  <td className="p-3 text-center">{t.courses}</td>
+                  <td className="p-3 text-center">{t.quizzes}</td>
+                  <td className="p-3 text-center">{t.rating ? t.rating.toFixed(1) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </CardContent>
       </Card>
     </div>

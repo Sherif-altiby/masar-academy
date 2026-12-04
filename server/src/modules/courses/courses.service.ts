@@ -1,53 +1,17 @@
-import { randomUUID } from "crypto";
-
-import { Level } from "@prisma/client";
-
 import { prisma } from "../../db";
 import { ApiError } from "../../utils/apiError";
-import { LEVEL_ENUM_TO_SLUG, LEVEL_SLUG_TO_ENUM } from "../../utils/levelMap";
-import slugify from "../../utils/slugify";
-import { CreateCourseInput } from "./courses.validation";
-
-function mapCourseSummary(course: {
-  id: string;
-  slug: string;
-  title: string;
-  description: string;
-  imageUrl: string;
-  subjectId: string;
-  teacherId: string;
-  level: Level;
-  price: number;
-  isFree: boolean;
-  ratingCache: number;
-  studentCountCache: number;
-  _count: { lessons: number };
-}) {
-  return {
-    id: course.id,
-    slug: course.slug,
-    title: course.title,
-    description: course.description,
-    imageUrl: course.imageUrl,
-    subjectId: course.subjectId,
-    teacherId: course.teacherId,
-    level: LEVEL_ENUM_TO_SLUG[course.level],
-    price: course.price,
-    isFree: course.isFree,
-    rating: course.ratingCache,
-    studentCount: course.studentCountCache,
-    lessonCount: course._count.lessons,
-  };
-}
+import { mapLessonVideo } from "../lessons/lesson.mapper";
+import { courseSummaryInclude, mapCourseSummary } from "./course.mapper";
 
 export const coursesService = {
-  async list(filters: { subjectId?: string; teacherId?: string }) {
+  async list(filters: { subjectId?: string; teacherId?: string; levelId?: string }) {
     const courses = await prisma.course.findMany({
       where: {
         subjectId: filters.subjectId,
         teacherId: filters.teacherId,
+        levelId: filters.levelId,
       },
-      include: { _count: { select: { lessons: true } } },
+      include: courseSummaryInclude,
       orderBy: { createdAt: "desc" },
     });
     return courses.map(mapCourseSummary);
@@ -57,21 +21,16 @@ export const coursesService = {
     const course = await prisma.course.findUnique({
       where: { slug },
       include: {
-        _count: { select: { lessons: true } },
-        teacher: { include: { user: true } },
+        ...courseSummaryInclude,
+        quizzes: {
+          select: { id: true, title: true, durationSeconds: true, _count: { select: { questions: true } } },
+          orderBy: { createdAt: "asc" },
+        },
         lessons: {
           orderBy: { order: "asc" },
-          select: {
-            id: true,
-            title: true,
-            order: true,
-            duration: true,
-            description: true,
-            videoId: true,
-            hasPdf: true,
-            pdfPages: true,
-            hasQuiz: true,
-            quizDurationSeconds: true,
+          include: {
+            quizzes: { select: { id: true, title: true, durationSeconds: true } },
+            _count: { select: { notes: true } },
           },
         },
       },
@@ -88,12 +47,28 @@ export const coursesService = {
 
     return {
       ...mapCourseSummary(course),
-      teacherName: course.teacher.user.fullName,
-      teacherSlug: course.teacher.slug,
       isEnrolled: Boolean(enrollment),
       progress: enrollment?.progress ?? 0,
+      quizzes: course.quizzes.map((q) => ({
+        id: q.id,
+        title: q.title,
+        durationSeconds: q.durationSeconds,
+        questionCount: q._count.questions,
+      })),
       lessons: course.lessons.map((lesson) => ({
-        ...lesson,
+        id: lesson.id,
+        title: lesson.title,
+        order: lesson.order,
+        duration: lesson.duration,
+        description: lesson.description,
+        imageUrl: lesson.thumbnailUrl,
+        ...mapLessonVideo(lesson),
+        hasPdf: lesson.hasPdf,
+        pdfPages: lesson.pdfPages,
+        noteCount: lesson._count.notes,
+        hasQuiz: lesson.quizzes.length > 0,
+        quizDurationSeconds: lesson.quizzes[0]?.durationSeconds ?? null,
+        quizzes: lesson.quizzes,
         isCompleted: enrollment?.completedLessonIds.includes(lesson.id) ?? false,
       })),
     };
@@ -102,19 +77,41 @@ export const coursesService = {
   async enroll(userId: string, slug: string) {
     const course = await prisma.course.findUnique({
       where: { slug },
-      select: { id: true, isFree: true },
+      select: { id: true, isFree: true, teacherId: true },
     });
     if (!course) throw ApiError.notFound("الدورة غير موجودة");
     if (!course.isFree) {
       throw ApiError.badRequest("هذه الدورة مدفوعة ولا يمكن الاشتراك بها مجانًا");
     }
 
-    const enrollment = await prisma.enrollment.upsert({
+    const existing = await prisma.enrollment.findUnique({
       where: { userId_courseId: { userId, courseId: course.id } },
-      create: { userId, courseId: course.id },
-      update: {},
       select: { id: true, progress: true, completedLessonIds: true },
     });
+
+    const enrollment =
+      existing ??
+      (await prisma.$transaction(async (tx) => {
+        const created = await tx.enrollment.create({
+          data: { userId, courseId: course.id },
+          select: { id: true, progress: true, completedLessonIds: true },
+        });
+        await tx.course.update({
+          where: { id: course.id },
+          data: { studentCountCache: { increment: 1 } },
+        });
+        // Teacher's distinct-student counter.
+        const otherEnrollments = await tx.enrollment.count({
+          where: { userId, course: { teacherId: course.teacherId }, NOT: { id: created.id } },
+        });
+        if (otherEnrollments === 0) {
+          await tx.teacherProfile.update({
+            where: { id: course.teacherId },
+            data: { studentCountCache: { increment: 1 } },
+          });
+        }
+        return created;
+      }));
 
     return {
       courseId: course.id,
@@ -123,35 +120,5 @@ export const coursesService = {
       progress: enrollment.progress,
       completedLessonIds: enrollment.completedLessonIds,
     };
-  },
-
-  async createForTeacher(teacherProfileId: string, input: CreateCourseInput) {
-    const baseSlug = slugify(input.title);
-    let slug = baseSlug;
-    let suffix = 1;
-    // Ensure slug uniqueness by appending a numeric suffix if needed.
-    // eslint-disable-next-line no-await-in-loop
-    while (await prisma.course.findUnique({ where: { slug } })) {
-      suffix += 1;
-      slug = `${baseSlug}-${suffix}`;
-    }
-
-    const course = await prisma.course.create({
-      data: {
-        id: randomUUID(),
-        slug,
-        title: input.title,
-        description: input.description,
-        subjectId: input.subjectId,
-        teacherId: teacherProfileId,
-        level: LEVEL_SLUG_TO_ENUM[input.level],
-        price: input.price,
-        isFree: input.isFree,
-        imageUrl: input.imageUrl,
-      },
-      include: { _count: { select: { lessons: true } } },
-    });
-
-    return mapCourseSummary(course);
   },
 };

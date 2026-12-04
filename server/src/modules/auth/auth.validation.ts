@@ -81,10 +81,24 @@ export const updateProfileSchema = profileFieldsSchema.superRefine(
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
-export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("البريد الإلكتروني غير صحيح"),
-  password: z.string().min(1, "كلمة المرور مطلوبة"),
-});
+/**
+ * Users log in with their email OR phone number (teachers created by the admin
+ * may only have a phone). `email` is kept as the field name for backward compatibility.
+ */
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(3).optional(),
+    email: z.string().trim().min(3).optional(),
+    password: z.string().min(1, "كلمة المرور مطلوبة"),
+  })
+  .refine((v) => Boolean(v.identifier || v.email), {
+    message: "البريد الإلكتروني أو رقم الهاتف مطلوب",
+    path: ["identifier"],
+  })
+  .transform((v) => ({
+    identifier: (v.identifier ?? v.email ?? "").trim(),
+    password: v.password,
+  }));
 
 export type LoginInput = z.infer<typeof loginSchema>;
 

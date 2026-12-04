@@ -62,12 +62,14 @@ export default function LoginPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">البريد الإلكتروني</Label>
+              <Label htmlFor="email">البريد الإلكتروني أو رقم الهاتف</Label>
               <Input
                 id="email"
                 name="email"
-                type="email"
-                placeholder="you@example.com"
+                type="text"
+                autoComplete="username"
+                dir="ltr"
+                placeholder="you@example.com / 01xxxxxxxxx"
                 required
                  
                 className="text-right"

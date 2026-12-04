@@ -1,0 +1,17 @@
+/// A note a teacher attaches to a lesson: text and/or a file stored on Cloudflare R2.
+model LessonNote {
+  id        String   @id @default(uuid())
+  lessonId  String   @map("lesson_id")
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title     String
+  content   String   @default("")
+  fileUrl   String?  @map("file_url")
+  fileName  String?  @map("file_name")
+  fileType  String?  @map("file_type")
+  fileSize  Int?     @map("file_size")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([lessonId])
+  @@map("lesson_notes")
+}

@@ -3,7 +3,8 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { BookOpen, FileText, HelpCircle, MoreVertical, Pencil, PlusCircle, Trash2, Users } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { BookOpen, HelpCircle, Layers, MoreVertical, Pencil, PlusCircle, Settings2, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,14 +27,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { StarRating } from "@/components/shared/star-rating";
 import { TeacherCoursesSkeleton } from "@/components/skeletons/teacher-courses-skeleton";
-import { useDeleteCourse, useMyCourses } from "@/hooks/use-teacher-console";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useDeleteCourse, useMyCourses, useMySubjects } from "@/hooks/use-teacher-console";
 import { ApiTeacherOwnCourse } from "@/lib/api-types";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
-import { LEVEL_OPTIONS } from "@/types";
-
-function levelLabel(value: string) {
-  return LEVEL_OPTIONS.find((option) => option.value === value)?.label ?? value;
-}
 
 function DeleteCourseDialog({
   course,
@@ -67,7 +70,8 @@ function DeleteCourseDialog({
             هل أنت متأكد من حذف دورة{" "}
             <span className="font-semibold text-foreground">«{course.title}»</span>؟
             <br />
-            سيتم حذف جميع الدروس والاختبارات والتسجيلات بشكل نهائي ولا يمكن التراجع عن ذلك.
+            سيتم حذف جميع الدروس والملاحظات والفيديوهات بشكل نهائي ولا يمكن التراجع عن ذلك.
+            (لا يمكن حذف دورة مشترك بها طلاب.)
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-row-reverse gap-2 sm:flex-row-reverse">
@@ -92,7 +96,19 @@ function DeleteCourseDialog({
 }
 
 export default function TeacherCoursesPage() {
-  const { data: courses, isLoading } = useMyCourses();
+  return (
+    <React.Suspense fallback={<TeacherCoursesSkeleton />}>
+      <TeacherCoursesContent />
+    </React.Suspense>
+  );
+}
+
+function TeacherCoursesContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const subjectFilter = searchParams.get("subject") ?? "";
+  const { data: subjectsData } = useMySubjects();
+  const { data: courses, isLoading } = useMyCourses(subjectFilter || undefined);
   const [courseToDelete, setCourseToDelete] = React.useState<ApiTeacherOwnCourse | null>(null);
 
   return (
@@ -105,18 +121,32 @@ export default function TeacherCoursesPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Select
+            value={subjectFilter || "all"}
+            onValueChange={(v) =>
+              router.replace(v === "all" ? "/teacher/dashboard/courses" : `/teacher/dashboard/courses?subject=${v}`)
+            }
+          >
+            <SelectTrigger className="w-44">
+              <Layers className="size-4" />
+              <SelectValue placeholder="كل المواد" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل المواد</SelectItem>
+              {(subjectsData?.usableSubjects ?? []).map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button variant="outline" asChild>
-            <Link href="/teacher/dashboard/pdf/new">
-              <FileText /> إضافة PDF لدرس
-            </Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/teacher/dashboard/quiz/new">
-              <HelpCircle /> إنشاء اختبار
+            <Link href="/teacher/dashboard/quizzes">
+              <HelpCircle /> الاختبارات
             </Link>
           </Button>
           <Button asChild>
-            <Link href="/teacher/dashboard/courses/new">
+            <Link href={subjectFilter ? `/teacher/dashboard/courses/new?subject=${subjectFilter}` : "/teacher/dashboard/courses/new"}>
               <PlusCircle /> إضافة دورة جديدة
             </Link>
           </Button>
@@ -153,7 +183,17 @@ export default function TeacherCoursesPage() {
                     variant="secondary"
                     className="absolute start-3 top-3 border bg-background/85 text-xs font-medium shadow-sm backdrop-blur-md"
                   >
-                    {levelLabel(course.level)}
+                    {course.level}
+                  </Badge>
+                  <Badge
+                    variant={course.isFree ? "secondary" : "accent"}
+                    className="absolute bottom-3 start-3 shadow-sm"
+                  >
+                    {course.isFree
+                      ? "مجانية"
+                      : course.discountPercent > 0
+                        ? `${course.finalPrice} ج (خصم ${course.discountPercent}%)`
+                        : `${course.price} ج`}
                   </Badge>
 
                   {/* قائمة الخيارات */}
@@ -171,7 +211,13 @@ export default function TeacherCoursesPage() {
                       <DropdownMenuItem asChild>
                         <Link href={`/teacher/dashboard/courses/${course.slug}`}>
                           <Pencil className="size-3.5" />
-                          تعديل الدروس
+                          إدارة الدروس
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href={`/teacher/dashboard/courses/${course.slug}/edit`}>
+                          <Settings2 className="size-3.5" />
+                          تعديل بيانات الدورة
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
@@ -188,6 +234,7 @@ export default function TeacherCoursesPage() {
 
                 {/* تفاصيل الدورة */}
                 <div className="space-y-1.5 p-4">
+                  <p className="text-xs font-medium text-primary">{course.subjectName}</p>
                   <h3 className="line-clamp-1 font-display text-base font-semibold transition-colors group-hover:text-primary">
                     {course.title}
                   </h3>
@@ -213,9 +260,14 @@ export default function TeacherCoursesPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/teacher/dashboard/courses/${course.slug}`}>
+                      <BookOpen className="size-3.5" /> الدروس
+                    </Link>
+                  </Button>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={`/teacher/dashboard/courses/${course.slug}/edit`}>
                       <Pencil className="size-3.5" /> تعديل
                     </Link>
                   </Button>

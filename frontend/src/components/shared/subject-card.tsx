@@ -40,7 +40,7 @@ export function SubjectCard({ subject }: { subject: Subject }) {
         <div className="relative h-44 overflow-hidden">
           {hasImage ? (
             <Image
-              src={subject.imageUrl}
+              src={subject.imageUrl!}
               alt={subject.name}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"

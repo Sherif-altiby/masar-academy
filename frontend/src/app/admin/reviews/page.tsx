@@ -115,11 +115,11 @@ export default function AdminReviewsPage() {
                     <div className="flex items-center gap-3">
                       <div className="size-10 rounded-full bg-secondary flex items-center justify-center">
                         <span className="text-sm font-semibold">
-                          {review.userName.charAt(0)}
+                          {review.student.fullName.charAt(0)}
                         </span>
                       </div>
                       <div>
-                        <p className="font-medium">{review.userName}</p>
+                        <p className="font-medium">{review.student.fullName}</p>
                         <p className="text-xs text-muted-foreground">
                           {new Date(review.createdAt).toLocaleDateString("ar-SA", {
                             year: "numeric",

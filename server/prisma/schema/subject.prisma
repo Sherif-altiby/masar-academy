@@ -1,12 +1,18 @@
 model Subject {
-  id          String            @id @default(uuid())
+  id          String           @id @default(uuid())
   name        String
-  icon        String
-  description String
-  imageUrl    String            @map("image_url")
-  color       String
+  icon        String           @default("📘")
+  description String           @default("")
+  imageUrl    String           @map("image_url")
+  color       String           @default("#2563eb")
+  /// The teacher who created/owns this subject. Null for platform subjects created by the admin.
+  teacherId   String?          @map("teacher_id")
+  owner       TeacherProfile?  @relation("OwnedSubjects", fields: [teacherId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at")
   courses     Course[]
-  teachers    TeacherProfile[]
+  teachers    TeacherProfile[] @relation("PrimarySubject")
 
+  @@index([teacherId])
   @@map("subjects")
 }

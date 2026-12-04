@@ -10,13 +10,16 @@ import {
   FileText,
   HelpCircle,
   Loader2,
+  Paperclip,
+  StickyNote,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { YoutubePlayer } from "@/components/shared/youtube-player";
+import { LessonVideoPlayer } from "@/components/shared/lesson-video-player";
+import { formatFileSize } from "@/components/teacher/notes-manager";
 import { useCourse } from "@/hooks/use-courses";
 import { useCompleteLesson, useLesson } from "@/hooks/use-lessons";
 import { API_BASE_URL } from "@/lib/env";
@@ -68,9 +71,6 @@ export default function LessonPage() {
   const lessonIndex = course.lessons.findIndex((l) => l.id === lesson.id);
   const prevLesson = course.lessons[lessonIndex - 1];
   const nextLesson = course.lessons[lessonIndex + 1];
-  const quizMinutes = lesson.quizDurationSeconds
-    ? Math.round(lesson.quizDurationSeconds / 60)
-    : 0;
   const pdfHref = lesson.pdfUrl?.startsWith("http")
     ? lesson.pdfUrl
     : `${API_BASE_URL.replace(/\/api$/, "")}${lesson.pdfUrl ?? ""}`;
@@ -98,7 +98,7 @@ export default function LessonPage() {
 
       {/* Video — always the primary content of a lesson */}
       <div className="mt-8">
-        <YoutubePlayer videoId={lesson.videoId} title={lesson.title} />
+        <LessonVideoPlayer video={lesson} title={lesson.title} />
       </div>
 
       {/* Optional attachments: PDF and/or quiz */}
@@ -130,28 +130,58 @@ export default function LessonPage() {
             </Card>
           )}
 
-          {lesson.hasQuiz && (
-            <Card className="items-center gap-3 p-6 text-center">
-              <span className="flex size-12 items-center justify-center rounded-xl bg-accent/15 text-accent">
-                <HelpCircle className="size-6" />
-              </span>
-              <div>
-                <p className="font-medium">اختبار الدرس</p>
-                <p className="text-sm text-muted-foreground">
-                  {quizMinutes > 0
-                    ? `مدة الاختبار ${quizMinutes} ${
-                        quizMinutes === 1 ? "دقيقة" : "دقائق"
-                      }`
-                    : "تحقق من فهمك لهذا الدرس"}
-                </p>
-              </div>
-              <Button size="sm" asChild>
-                <Link href={`/courses/${course.slug}/lessons/${lesson.id}/quiz`}>
-                  ابدأ الاختبار <ArrowLeft />
-                </Link>
-              </Button>
+          {lesson.quizzes.map((quiz) => {
+            const minutes = Math.round(quiz.durationSeconds / 60);
+            return (
+              <Card key={quiz.id} className="items-center gap-3 p-6 text-center">
+                <span className="flex size-12 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                  <HelpCircle className="size-6" />
+                </span>
+                <div>
+                  <p className="font-medium">{quiz.title}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {quiz.questionCount ?? 0} سؤال · {minutes} {minutes === 1 ? "دقيقة" : "دقائق"}
+                  </p>
+                </div>
+                <Button size="sm" asChild>
+                  <Link href={`/courses/${course.slug}/lessons/${lesson.id}/quiz?quizId=${quiz.id}`}>
+                    ابدأ الاختبار <ArrowLeft />
+                  </Link>
+                </Button>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {lesson.notes.length > 0 && (
+        <div className="mt-8 space-y-3">
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+            <StickyNote className="size-5 text-primary" /> ملاحظات الدرس
+          </h2>
+          {lesson.notes.map((note) => (
+            <Card key={note.id} className="gap-2 p-4">
+              <p className="font-medium">{note.title}</p>
+              {note.content && (
+                <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">{note.content}</p>
+              )}
+              {note.fileUrl && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={note.fileUrl} target="_blank" rel="noreferrer">
+                      <Paperclip /> {note.fileName ?? "فتح الملف"}
+                      <span className="text-xs text-muted-foreground">{formatFileSize(note.fileSize)}</span>
+                    </a>
+                  </Button>
+                  <Button size="sm" variant="ghost" asChild>
+                    <a href={note.fileUrl} download>
+                      <Download /> تحميل
+                    </a>
+                  </Button>
+                </div>
+              )}
             </Card>
-          )}
+          ))}
         </div>
       )}
 

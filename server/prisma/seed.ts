@@ -32,7 +32,6 @@ import {
   PrismaClient,
   EducationLevel,
   Grade,
-  Level,
   ContentType,
   CodeLanguage,
   Lesson,
@@ -295,15 +294,16 @@ const GRADES_BY_LEVEL: Record<EducationLevel, Grade[]> = {
   ],
 };
 
-const COURSE_LEVELS: Level[] = [
-  "PRIMARY_5",
-  "PRIMARY_6",
-  "PREP_1",
-  "PREP_2",
-  "PREP_3",
-  "SEC_1",
-  "SEC_2",
-  "SEC_3",
+// المراحل الدراسية — يمكن للمدير إضافة المزيد من لوحة التحكم
+const LEVELS_DATA: { id: string; name: string }[] = [
+  { id: "PRIMARY_5", name: "الصف الخامس الابتدائي" },
+  { id: "PRIMARY_6", name: "الصف السادس الابتدائي" },
+  { id: "PREP_1", name: "الصف الأول الإعدادي" },
+  { id: "PREP_2", name: "الصف الثاني الإعدادي" },
+  { id: "PREP_3", name: "الصف الثالث الإعدادي" },
+  { id: "SEC_1", name: "الصف الأول الثانوي" },
+  { id: "SEC_2", name: "الصف الثاني الثانوي" },
+  { id: "SEC_3", name: "الصف الثالث الثانوي" },
 ];
 
 const COURSE_TITLE_TEMPLATES: string[] = [
@@ -327,7 +327,7 @@ const LESSON_TITLES: string[] = [
 ];
 
 // أنواع مساعدة محلية للكائنات التي نبنيها أثناء التنفيذ
-type TeacherWithRelations = TeacherProfile & { subject: Subject; user: User };
+type TeacherWithRelations = Omit<TeacherProfile, "subjectId"> & { subject: Subject; user: User };
 type CourseWithTeacher = {
   id: string;
   teacher: TeacherWithRelations;
@@ -349,6 +349,8 @@ async function main(): Promise<void> {
   await prisma.quizOption.deleteMany();
   await prisma.quizQuestion.deleteMany();
   await prisma.quizAttempt.deleteMany();
+  await prisma.quiz.deleteMany();
+  await prisma.lessonNote.deleteMany();
   await prisma.enrollment.deleteMany();
   await prisma.lesson.deleteMany();
   await prisma.teacherReview.deleteMany();
@@ -358,6 +360,12 @@ async function main(): Promise<void> {
   await prisma.teacherProfile.deleteMany();
   await prisma.user.deleteMany();
   await prisma.subject.deleteMany();
+  await prisma.level.deleteMany();
+
+  console.log("Creating levels...");
+  for (const [index, level] of LEVELS_DATA.entries()) {
+    await prisma.level.create({ data: { ...level, order: index + 1 } });
+  }
 
   const passwordHash = await bcrypt.hash("Password123!", 10);
 
@@ -454,6 +462,7 @@ async function main(): Promise<void> {
   console.log("Creating courses, lessons and quizzes...");
   const courses: CourseWithTeacher[] = [];
   const lessonsByCourse: Record<string, Lesson[]> = {};
+  const quizByLesson = new Map<string, string>();
 
   for (const teacher of teacherProfiles) {
     const coursesForTeacher = randomInt(2, 3);
@@ -475,7 +484,7 @@ async function main(): Promise<void> {
           imageUrl: courseImageUrl(courseSlug),
           subjectId: teacher.subject.id,
           teacherId: teacher.id,
-          level: randomChoice(COURSE_LEVELS),
+          levelId: randomChoice(LEVELS_DATA).id,
           price: randomChoice([0, 150, 250, 350, 500]),
           isFree: false,
         },
@@ -511,11 +520,11 @@ async function main(): Promise<void> {
             )} ضمن مادة ${teacher.subject.name}.`,
             videoId: `vid_${uuid().slice(0, 12)}`,
             thumbnailUrl: lessonThumbnailUrl(`${course.slug}-lesson-${l + 1}`),
+            videoProvider: "YOUTUBE",
+            videoStatus: "READY",
             hasPdf,
             pdfUrl: hasPdf ? `https://cdn.eduplatform.test/pdfs/${uuid()}.pdf` : null,
             pdfPages: hasPdf ? randomInt(3, 20) : null,
-            hasQuiz,
-            quizDurationSeconds: hasQuiz ? randomInt(300, 900) : null,
           },
         });
 
@@ -523,6 +532,15 @@ async function main(): Promise<void> {
 
         // أسئلة وخيارات الاختبار للدروس التي تحتوي على اختبار
         if (hasQuiz) {
+          const quiz = await prisma.quiz.create({
+            data: {
+              teacherId: teacher.id,
+              title: `اختبار: ${lesson.title}`,
+              durationSeconds: randomInt(300, 900),
+              lessons: { connect: { id: lesson.id } },
+            },
+          });
+          quizByLesson.set(lesson.id, quiz.id);
           const questionCount = randomInt(3, 5);
 
           for (let q = 0; q < questionCount; q++) {
@@ -534,7 +552,7 @@ async function main(): Promise<void> {
             const question = await prisma.quizQuestion.create({
               data: {
                 id: uuid(),
-                lessonId: lesson.id,
+                quizId: quiz.id,
                 question: `السؤال ${q + 1}: ما الصحيح بخصوص "${lesson.title}" في مادة ${teacher.subject.name}؟`,
                 contentType,
                 codeLanguage:
@@ -606,12 +624,12 @@ async function main(): Promise<void> {
   console.log("Creating quiz attempts...");
   for (const enr of enrollments) {
     const quizLessons = enr.lessons.filter(
-      (l) => l.hasQuiz && enr.completedLessonIds.includes(l.id)
+      (l) => quizByLesson.has(l.id) && enr.completedLessonIds.includes(l.id)
     );
 
     for (const lesson of quizLessons) {
       const questions = await prisma.quizQuestion.findMany({
-        where: { lessonId: lesson.id },
+        where: { quizId: quizByLesson.get(lesson.id)! },
         include: { options: true },
       });
       if (questions.length === 0) continue;
@@ -632,6 +650,7 @@ async function main(): Promise<void> {
       await prisma.quizAttempt.create({
         data: {
           userId: enr.student.id,
+          quizId: quizByLesson.get(lesson.id)!,
           lessonId: lesson.id,
           score,
           correctCount,

@@ -29,7 +29,7 @@ import { useAuth } from "@/providers/auth-provider";
 export function ProfileDetailsForm({ user }: { user: ApiUser }) {
   const { updateUser } = useAuth();
   const [fullName, setFullName] = React.useState(user.fullName);
-  const [email, setEmail] = React.useState(user.email);
+  const [email, setEmail] = React.useState(user.email ?? "");
   const [phone, setPhone] = React.useState(user.phone);
   const [parentPhone, setParentPhone] = React.useState(user.parentPhone ?? "");
   const [educationLevel, setEducationLevel] = React.useState(

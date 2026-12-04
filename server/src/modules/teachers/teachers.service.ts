@@ -6,22 +6,29 @@ import { ApiError } from "../../utils/apiError";
 const teacherListInclude = {
   user: true,
   subject: true,
-} as const;
+  ownedSubjects: { select: { id: true, name: true }, orderBy: { createdAt: "asc" } },
+} satisfies Prisma.TeacherProfileInclude;
 
 type TeacherWithUserAndSubject = Prisma.TeacherProfileGetPayload<{
   include: typeof teacherListInclude;
 }>;
 
 function mapTeacherSummary(teacher: TeacherWithUserAndSubject) {
+  const subjects = teacher.ownedSubjects.length
+    ? teacher.ownedSubjects
+    : teacher.subject
+      ? [{ id: teacher.subject.id, name: teacher.subject.name }]
+      : [];
   return {
     id: teacher.id,
     name: teacher.user.fullName,
     slug: teacher.slug,
     avatarInitials: teacher.user.avatarInitials,
-    avatarUrl: teacher.user.avatarUrl ?? null,
+    avatarUrl: teacher.avatarUrl ?? teacher.user.avatarUrl ?? null,
     title: teacher.title,
-    subjectId: teacher.subjectId,
-    subjectName: teacher.subject.name,
+    subjectId: subjects[0]?.id ?? null,
+    subjectName: subjects.map((s) => s.name).join("، "),
+    subjects,
     yearsExperience: teacher.yearsExperience,
     rating: teacher.ratingCache,
     reviewCount: teacher.reviewCountCache,
@@ -32,7 +39,9 @@ function mapTeacherSummary(teacher: TeacherWithUserAndSubject) {
 export const teachersService = {
   async list(subjectId?: string) {
     const teachers = await prisma.teacherProfile.findMany({
-      where: subjectId ? { subjectId } : undefined,
+      where: subjectId
+        ? { OR: [{ subjectId }, { ownedSubjects: { some: { id: subjectId } } }] }
+        : undefined,
       include: teacherListInclude,
       orderBy: { ratingCache: "desc" },
     });
@@ -43,10 +52,9 @@ export const teachersService = {
     const teacher = await prisma.teacherProfile.findUnique({
       where: { slug },
       include: {
-        user: true,
-        subject: true,
+        ...teacherListInclude,
         courses: {
-          include: { _count: { select: { lessons: true } } },
+          include: { _count: { select: { lessons: true } }, level: { select: { name: true } } },
           orderBy: { createdAt: "asc" },
         },
         reviews: {
@@ -63,12 +71,18 @@ export const teachersService = {
       ...mapTeacherSummary(teacher),
       about: teacher.about,
       credentials: teacher.credentials,
+      education: teacher.education,
+      socialLinks: (teacher.socialLinks ?? {}) as Record<string, string>,
       courses: teacher.courses.map((course) => ({
         id: course.id,
         slug: course.slug,
         title: course.title,
         description: course.description,
+        imageUrl: course.imageUrl,
+        level: course.level.name,
         isFree: course.isFree,
+        price: course.price,
+        discountPercent: course.discountPercent,
         lessonCount: course._count.lessons,
         studentCount: course.studentCountCache,
         rating: course.ratingCache,

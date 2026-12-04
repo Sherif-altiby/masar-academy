@@ -137,3 +137,5 @@ coverage/
 *.tgz
 *.zip
 *.tar
+# Local media uploads (used when Cloudflare R2 is not configured)
+server/uploads/

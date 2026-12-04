@@ -15,7 +15,19 @@ export function getContentTextAlign(type: ApiContentType | undefined): string {
 export const CODE_LANGUAGE_LABELS: Record<ApiCodeLanguage, string> = {
   PYTHON: "Python",
   JAVASCRIPT: "JavaScript",
+  TYPESCRIPT: "TypeScript",
+  JAVA: "Java",
+  C: "C",
+  CPP: "C++",
+  CSHARP: "C#",
+  PHP: "PHP",
+  HTML: "HTML",
+  CSS: "CSS",
+  SQL: "SQL",
+  OTHER: "Code",
 };
+
+export const CODE_LANGUAGES = Object.keys(CODE_LANGUAGE_LABELS) as ApiCodeLanguage[];
 
 export const CONTENT_TYPE_LABELS: Record<ApiContentType, string> = {
   AR: "عربي",

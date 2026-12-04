@@ -13,6 +13,7 @@ import {
   ApiQuizAttemptAnswer,
   ApiQuizAttemptResponse,
   ApiQuizForTaking,
+  ApiQuizOptionForTaking,
   ApiQuizQuestionForTaking,
 } from "@/lib/api-types";
 import {
@@ -28,6 +29,22 @@ function formatTime(totalSeconds: number) {
   return `${minutes.toString().padStart(2, "0")}:${seconds
     .toString()
     .padStart(2, "0")}`;
+}
+
+function OptionContent({ option }: { option: ApiQuizOptionForTaking }) {
+  if (!option.text) return null;
+  if (option.contentType === "CODE") {
+    return (
+      <pre dir="ltr" className="flex-1 overflow-x-auto whitespace-pre-wrap rounded bg-muted px-2 py-1 text-left font-mono text-xs leading-relaxed">
+        <code>{option.text}</code>
+      </pre>
+    );
+  }
+  return (
+    <span dir={getContentDir(option.contentType)} className={cn("flex-1", getContentTextAlign(option.contentType))}>
+      {option.text}
+    </span>
+  );
 }
 
 function QuestionPrompt({ question }: { question: ApiQuizQuestionForTaking }) {
@@ -247,7 +264,7 @@ export function QuizRunner({
                               className="size-12 shrink-0 rounded-md border object-cover"
                             />
                           )}
-                          {option.text}
+                          <OptionContent option={option} />
                         </span>
                         {isCorrectAnswer && (
                           <CheckCircle2 className="size-4 shrink-0 text-primary" />
@@ -355,7 +372,7 @@ export function QuizRunner({
                           className="size-12 shrink-0 rounded-md border object-cover"
                         />
                       )}
-                      <span className="flex-1">{option.text}</span>
+                      <OptionContent option={option} />
                     </button>
                   );
                 })}

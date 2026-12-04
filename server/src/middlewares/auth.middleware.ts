@@ -50,6 +50,7 @@ export function attachUserIfPresent(
 const PUBLIC_API_ROUTES = new Set([
   "GET /api/health",
   "GET /api/subjects",
+  "GET /api/levels",
   "GET /api/teachers",
   "POST /api/auth/register",
   "POST /api/auth/login",

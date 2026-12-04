@@ -9,11 +9,14 @@ import { submitQuizAttemptSchema } from "./lessons.validation";
 
 const router = Router();
 
+const quizIdFrom = (req: Request) =>
+  typeof req.query.quizId === "string" && req.query.quizId ? req.query.quizId : undefined;
+
 router.get(
   "/:id",
   attachUserIfPresent,
   asyncHandler(async (req: Request, res: Response) => {
-    const lesson = await lessonsService.getById(String(req.params.id), req.user!.id);
+    const lesson = await lessonsService.getById(String(req.params.id), req.user);
     res.json({ success: true, data: { lesson } });
   })
 );
@@ -33,7 +36,11 @@ router.get(
   requireAuth,
   requireRole("STUDENT"),
   asyncHandler(async (req: Request, res: Response) => {
-    const quiz = await lessonsService.getQuizForTaking(String(req.params.id), req.user!.id);
+    const quiz = await lessonsService.getQuizForTaking(
+      String(req.params.id),
+      req.user!.id,
+      quizIdFrom(req)
+    );
     res.json({ success: true, data: { quiz } });
   })
 );
@@ -47,7 +54,8 @@ router.post(
     const result = await lessonsService.submitQuizAttempt(
       req.user!.id,
       String(req.params.id),
-      req.body
+      req.body,
+      quizIdFrom(req)
     );
     res.json({ success: true, data: result });
   })

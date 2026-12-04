@@ -325,7 +325,12 @@ export default function TeacherProfilePage() {
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="p-5">
+              <CardContent className="space-y-4 p-5">
+                {teacher.education && (
+                  <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">
+                    {teacher.education}
+                  </p>
+                )}
                 <ul className="space-y-4">
                   {teacher.credentials.map((credential) => (
                     <li
@@ -342,6 +347,44 @@ export default function TeacherProfilePage() {
                 </ul>
               </CardContent>
             </Card>
+
+            {/* Social links */}
+            {Object.values(teacher.socialLinks ?? {}).some(Boolean) && (
+              <Card className="rounded-2xl border-border/70 shadow-sm">
+                <CardHeader className="border-b border-border/60 bg-secondary/20">
+                  <CardTitle className="text-base">تواصل مع المدرّس</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2 p-5">
+                  {(
+                    [
+                      ["facebook", "فيسبوك"],
+                      ["youtube", "يوتيوب"],
+                      ["instagram", "إنستجرام"],
+                      ["tiktok", "تيك توك"],
+                      ["x", "X"],
+                      ["linkedin", "لينكدإن"],
+                      ["telegram", "تيليجرام"],
+                      ["whatsapp", "واتساب"],
+                      ["website", "الموقع"],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const value = teacher.socialLinks?.[key];
+                    if (!value) return null;
+                    const href =
+                      key === "whatsapp" && !value.startsWith("http")
+                        ? `https://wa.me/${value.replace(/[^0-9]/g, "").replace(/^0/, "20")}`
+                        : value;
+                    return (
+                      <Button key={key} size="sm" variant="outline" asChild>
+                        <a href={href} target="_blank" rel="noreferrer">
+                          {label}
+                        </a>
+                      </Button>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Reviews */}
             <Card className="rounded-2xl border-border/70 shadow-sm">

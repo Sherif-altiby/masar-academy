@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import * as React from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,12 +14,21 @@ import { useAuth } from "@/providers/auth-provider";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
 
 export default function QuizPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <QuizPageContent />
+    </React.Suspense>
+  );
+}
+
+function QuizPageContent() {
   const params = useParams<{ slug: string; lessonId: string }>();
+  const quizId = useSearchParams().get("quizId");
   const router = useRouter();
   const { isAuthenticated, status } = useAuth();
-  const { data: quiz, isLoading, isError } = useQuizForTaking(params.lessonId);
+  const { data: quiz, isLoading, isError } = useQuizForTaking(params.lessonId, quizId);
   const { data: course } = useCourse(params.slug);
-  const submitAttempt = useSubmitQuizAttempt(params.lessonId);
+  const submitAttempt = useSubmitQuizAttempt(params.lessonId, quizId);
 
   if (status !== "loading" && !isAuthenticated) {
     if (typeof window !== "undefined") router.replace("/login");
@@ -56,7 +66,7 @@ export default function QuizPage() {
       </Link>
 
       <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-        {quiz.lessonTitle}
+        {quiz.title}
       </h1>
       <p className="mt-2 text-muted-foreground">
         أجب عن كل الأسئلة قبل نفاد الوقت، ثم أرسل إجاباتك لترى درجتك

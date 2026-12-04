@@ -12,8 +12,9 @@ router.get(
   "/",
   asyncHandler(async (req: Request, res: Response) => {
     const subjectId = typeof req.query.subject === "string" ? req.query.subject : undefined;
+    const levelId = typeof req.query.level === "string" ? req.query.level : undefined;
     const teacherId = typeof req.query.teacher === "string" ? req.query.teacher : undefined;
-    const courses = await coursesService.list({ subjectId, teacherId });
+    const courses = await coursesService.list({ subjectId, teacherId, levelId });
     res.json({ success: true, data: { courses } });
   })
 );

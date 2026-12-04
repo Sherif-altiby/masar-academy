@@ -4,6 +4,7 @@ import { requireAuth } from "../../middlewares/auth.middleware";
 import { requireRole } from "../../middlewares/role.middleware";
 import { validate } from "../../middlewares/validate.middleware";
 import { asyncHandler } from "../../utils/asyncHandler";
+import { levelsService } from "../levels/levels.service";
 import { adminService } from "./admin.service";
 import {
   ListPlatformReviewsQuery,
@@ -11,6 +12,11 @@ import {
   ListUsersQuery,
   createSubjectSchema,
   createTeacherSchema,
+  createLevelSchema,
+  updateLevelSchema,
+  listCoursesStatusQuerySchema,
+  ListCoursesStatusQuery,
+  resetPasswordSchema,
   listPlatformReviewsQuerySchema,
   listTeachersQuerySchema,
   listUsersQuerySchema,
@@ -21,6 +27,63 @@ const router = Router();
 
 // Every route in this module is admin-only.
 router.use(requireAuth, requireRole("ADMIN"));
+
+/* ----------------------------- Overview ---------------------------- */
+
+router.get(
+  "/overview",
+  asyncHandler(async (_req: Request, res: Response) => {
+    const data = await adminService.getOverview();
+    res.json({ success: true, data });
+  })
+);
+
+router.get(
+  "/courses",
+  validate({ query: listCoursesStatusQuerySchema }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const data = await adminService.getCoursesStatus(
+      req.query as unknown as ListCoursesStatusQuery
+    );
+    res.json({ success: true, data });
+  })
+);
+
+/* ------------------------------ Levels ----------------------------- */
+
+router.get(
+  "/levels",
+  asyncHandler(async (_req: Request, res: Response) => {
+    const levels = await levelsService.list();
+    res.json({ success: true, data: { levels } });
+  })
+);
+
+router.post(
+  "/levels",
+  validate({ body: createLevelSchema }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const level = await levelsService.create(req.body);
+    res.status(201).json({ success: true, data: { level } });
+  })
+);
+
+router.patch(
+  "/levels/:id",
+  validate({ body: updateLevelSchema }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const level = await levelsService.update(String(req.params.id), req.body);
+    res.json({ success: true, data: { level } });
+  })
+);
+
+router.delete(
+  "/levels/:id",
+  asyncHandler(async (req: Request, res: Response) => {
+    const data = await levelsService.remove(String(req.params.id));
+    res.json({ success: true, data });
+  })
+);
 
 /* ------------------------------ Users ------------------------------ */
 
@@ -65,6 +128,15 @@ router.patch(
   "/teachers/:id/unblock",
   asyncHandler(async (req: Request, res: Response) => {
     const data = await adminService.setTeacherBlocked(String(req.params.id), false);
+    res.json({ success: true, data });
+  })
+);
+
+router.post(
+  "/teachers/:id/reset-password",
+  validate({ body: resetPasswordSchema }),
+  asyncHandler(async (req: Request, res: Response) => {
+    const data = await adminService.resetTeacherPassword(String(req.params.id), req.body.password);
     res.json({ success: true, data });
   })
 );

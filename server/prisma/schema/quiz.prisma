@@ -1,0 +1,19 @@
+/// A quiz owned by a teacher. It can be attached to any number of lessons and/or courses.
+model Quiz {
+  id              String         @id @default(uuid())
+  teacherId       String         @map("teacher_id")
+  teacher         TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  title           String
+  description     String         @default("")
+  durationSeconds Int            @default(600) @map("duration_seconds")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  questions       QuizQuestion[]
+  attempts        QuizAttempt[]
+  lessons         Lesson[]       @relation("QuizLessons")
+  courses         Course[]       @relation("QuizCourses")
+
+  @@index([teacherId])
+  @@map("quizzes")
+}

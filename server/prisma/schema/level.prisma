@@ -1,0 +1,11 @@
+/// Study levels managed by the admin, e.g. "الصف الثالث الثانوي".
+model Level {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  order     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  courses   Course[]
+
+  @@map("levels")
+}

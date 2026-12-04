@@ -9,9 +9,12 @@ import { env } from "./config/env";
 import { UPLOADS_STATIC_ROOT } from "./config/upload";
 import { errorHandler, notFoundHandler } from "./middlewares/error.middleware";
 import { requireApiAuth } from "./middlewares/auth.middleware";
+import { adminRoutes } from "./modules/admin/admin.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { coursesRoutes } from "./modules/courses/courses.routes";
 import { lessonsRoutes } from "./modules/lessons/lessons.routes";
+import { levelsRoutes } from "./modules/levels/levels.routes";
+import { quizzesRoutes } from "./modules/quizzes/quizzes.routes";
 import { reviewsRoutes } from "./modules/reviews/reviews.routes";
 import { subjectsRoutes } from "./modules/subjects/subjects.routes";
 import { teacherConsoleRoutes } from "./modules/teacherConsole/teacherConsole.routes";
@@ -37,7 +40,7 @@ if (env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
 
-// Uploaded PDFs/images are served statically.
+// Local fallback for uploaded files when Cloudflare R2 isn't configured.
 app.use("/uploads", express.static(UPLOADS_STATIC_ROOT));
 
 app.get("/api/health", (_req: Request, res: Response) => {
@@ -52,7 +55,10 @@ app.use("/api/teachers", teachersRoutes);
 app.use("/api/courses", coursesRoutes);
 app.use("/api/lessons", lessonsRoutes);
 app.use("/api/reviews", reviewsRoutes);
+app.use("/api/levels", levelsRoutes);
+app.use("/api/quizzes", quizzesRoutes);
 app.use("/api/teacher", teacherConsoleRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
