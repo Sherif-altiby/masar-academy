@@ -14,7 +14,7 @@ const CLEAR_COOKIE_CODES = new Set([
   "REFRESH_INVALID",
   "REFRESH_EXPIRED",
   "REFRESH_REUSE",
-]);
+]); 
 
 function sessionCode(err: unknown): string | undefined {
   if (!(err instanceof ApiError)) return undefined;
